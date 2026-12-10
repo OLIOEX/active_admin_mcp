@@ -65,7 +65,7 @@ module ActiveadminMcp
       return Result.refused(:missing) unless raw_token
 
       access_token = ::Doorkeeper::AccessToken.by_token(raw_token)
-      return Result.refused(:invalid_token) unless access_token&.accessible?
+      return Result.refused(:invalid_token) unless access_token&.accessible? && config.doorkeeper_scopes.present?
 
       user = resource_owner(access_token)
       return Result.refused(:invalid_token) unless UserRequirements.met?(user)

@@ -109,6 +109,13 @@ RSpec.describe ActiveadminMcp::Authenticator do
       expect(authenticate).to have_attributes(user: nil, error: :insufficient_scope)
     end
 
+    it "refuses every token as invalid when no Doorkeeper scopes are configured" do
+      ActiveadminMcp.config.doorkeeper_scopes = []
+      headers["HTTP_AUTHORIZATION"] = "Bearer #{create_access_token(scopes: 'admin_mcp').token}"
+
+      expect(authenticate).to have_attributes(user: nil, error: :invalid_token)
+    end
+
     it "refuses as invalid a token whose resource owner fails the required user attributes" do
       ActiveadminMcp.config.required_user_attributes = { email: "someone-else@example.com" }
       headers["HTTP_AUTHORIZATION"] = "Bearer #{create_access_token.token}"
