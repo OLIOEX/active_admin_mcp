@@ -10,7 +10,6 @@ module ActiveadminMcp
     CHALLENGE_ERRORS = %i[invalid_token insufficient_scope].freeze
     DOORKEEPER_HEADER_NAME = "Authorization".freeze
     BEARER_PREFIX = "Bearer ".freeze
-    PROTECTED_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource".freeze
 
     def initialize(request)
       @request = request
@@ -30,7 +29,10 @@ module ActiveadminMcp
     def challenge(error)
       return unless config.doorkeeper_enabled?
 
-      parameters = [%(resource_metadata="#{resource_metadata_url}"), %(scope="#{config.doorkeeper_scopes.join(' ')}")]
+      parameters = [
+        %(resource_metadata="#{ProtectedResource.metadata_url(request)}"),
+        %(scope="#{config.doorkeeper_scopes.join(' ')}"),
+      ]
       parameters << %(error="#{error}") if CHALLENGE_ERRORS.include?(error)
       "Bearer #{parameters.join(', ')}"
     end
@@ -96,10 +98,6 @@ module ActiveadminMcp
       return unless header&.start_with?(BEARER_PREFIX)
 
       header.delete_prefix(BEARER_PREFIX)
-    end
-
-    def resource_metadata_url
-      "#{request.base_url}#{config.mount_path.to_s.sub(%r{/+\z}, '')}#{PROTECTED_RESOURCE_METADATA_PATH}"
     end
   end
 end
