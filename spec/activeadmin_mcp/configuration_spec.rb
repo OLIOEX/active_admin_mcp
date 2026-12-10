@@ -54,6 +54,36 @@ RSpec.describe ActiveadminMcp::Configuration do
     end
   end
 
+  describe "list settings given a single value or symbols" do
+    it "stores doorkeeper_scopes as a list of strings" do
+      config.doorkeeper_scopes = :admin_mcp
+
+      expect(config.doorkeeper_scopes).to eq(["admin_mcp"])
+    end
+
+    it "stores allowed_email_domains as a list of strings" do
+      config.allowed_email_domains = "example.com"
+
+      expect(config.allowed_email_domains).to eq(["example.com"])
+    end
+  end
+
+  describe "authentication methods held by the configuration" do
+    it "cannot be extended in place past the allow-list" do
+      config.authentication_methods = %i[devise_token]
+
+      expect { config.authentication_methods << :anything }.to raise_error(FrozenError)
+      expect(config.authentication_methods).to eq(%i[devise_token])
+    end
+
+    it "does not freeze the caller's own list" do
+      methods = %i[devise_token]
+      config.authentication_methods = methods
+
+      expect(methods).not_to be_frozen
+    end
+  end
+
   describe "#resolved_authorization_servers" do
     it "returns an array as given" do
       config.authorization_servers = ["https://auth.example.com"]

@@ -5,13 +5,12 @@ module ActiveadminMcp
     AUTHENTICATION_METHODS = %i[devise_token doorkeeper].freeze
 
     attr_accessor :user_class, :current_user_method, :menu_parent, :mount_path,
-                  :auth_header_name, :doorkeeper_scopes, :authorization_servers,
-                  :required_user_attributes, :allowed_email_domains, :email_attribute
+                  :auth_header_name, :authorization_servers, :required_user_attributes, :email_attribute
 
-    attr_reader :mount_strategy, :authentication_methods
+    attr_reader :mount_strategy, :authentication_methods, :doorkeeper_scopes, :allowed_email_domains
 
     def initialize
-      @authentication_methods = []
+      @authentication_methods = [].freeze
       @user_class = "User"
       @current_user_method = :current_admin_user
       @menu_parent = nil
@@ -34,7 +33,15 @@ module ActiveadminMcp
               "Must be one of: #{AUTHENTICATION_METHODS.join(', ')}"
       end
 
-      @authentication_methods = methods
+      @authentication_methods = methods.dup.freeze
+    end
+
+    def doorkeeper_scopes=(scopes)
+      @doorkeeper_scopes = Array(scopes).map(&:to_s)
+    end
+
+    def allowed_email_domains=(domains)
+      @allowed_email_domains = Array(domains).map(&:to_s)
     end
 
     def authentication_method=(method)

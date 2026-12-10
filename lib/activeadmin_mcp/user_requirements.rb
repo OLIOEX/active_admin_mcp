@@ -15,7 +15,7 @@ module ActiveadminMcp
     end
 
     def email_domain_allowed?(user)
-      domains = ActiveadminMcp.config.allowed_email_domains.map { |domain| domain.to_s.downcase }
+      domains = ActiveadminMcp.config.allowed_email_domains.map(&:downcase)
       return true if domains.empty?
 
       email_attribute = ActiveadminMcp.config.email_attribute
