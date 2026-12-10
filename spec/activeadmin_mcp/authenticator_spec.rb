@@ -7,7 +7,14 @@ RSpec.describe ActiveadminMcp::Authenticator do
     Doorkeeper::Application.create!(name: "MCP client", redirect_uri: "https://client.example.com/callback")
   end
   let(:headers) { {} }
-  let(:request) { ActionDispatch::Request.new(Rack::MockRequest.env_for("https://admin.example.com/mcp", headers)) }
+  let(:script_name) { "/mcp" }
+  let(:request) do
+    ActionDispatch::Request.new(
+      Rack::MockRequest.env_for(
+        "https://admin.example.com/mcp/", { "SCRIPT_NAME" => script_name, "PATH_INFO" => "/" }.merge(headers)
+      )
+    )
+  end
 
   def create_access_token(scopes: "admin_mcp", resource_owner_id: user.id, **attributes)
     Doorkeeper::AccessToken.create!(
@@ -226,10 +233,13 @@ RSpec.describe ActiveadminMcp::Authenticator do
         .to eq(%(Bearer resource_metadata="#{resource_metadata}", scope="admin_mcp", error="insufficient_scope"))
     end
 
-    it "does not double the slash when the mount path ends in one" do
-      ActiveadminMcp.config.mount_path = "/mcp/"
+    context "when the engine is mounted somewhere other than the configured mount path" do
+      let(:script_name) { "/admin/mcp" }
 
-      expect(described_class.new(request).challenge(:missing)).to include(%(resource_metadata="#{resource_metadata}"))
+      it "points at the metadata under the mount point the request arrived through" do
+        expect(described_class.new(request).challenge(:missing))
+          .to include(%(resource_metadata="https://admin.example.com/admin/mcp/.well-known/oauth-protected-resource"))
+      end
     end
 
     it "offers no challenge when Doorkeeper authentication is not enabled" do

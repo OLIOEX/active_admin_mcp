@@ -5,7 +5,7 @@ module ActiveadminMcp
     module_function
 
     def resource_url(request)
-      "#{request.base_url}#{ActiveadminMcp.config.mount_path.to_s.sub(%r{/+\z}, '')}"
+      "#{request.base_url}#{request.script_name}"
     end
 
     def metadata_url(request)

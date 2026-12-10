@@ -570,8 +570,8 @@ that is `/mcp/.well-known/oauth-protected-resource`:
 }
 ```
 
-`resource` is built from the request's own scheme and host and the configured
-`mount_path`, the same URL the challenge points at. The path is not found
+`resource` is built from the request's own scheme and host and the path the
+engine is actually mounted at, the same URL the challenge points at. The path is not found
 when `:doorkeeper` is not enabled.
 
 #### What your application must provide

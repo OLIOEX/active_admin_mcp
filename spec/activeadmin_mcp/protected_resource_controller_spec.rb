@@ -2,8 +2,12 @@ require "spec_helper"
 require_relative "../../app/controllers/activeadmin_mcp/protected_resource_controller"
 
 RSpec.describe ActiveadminMcp::ProtectedResourceController do
-  def get_metadata(url = "https://admin.example.com/mcp/.well-known/oauth-protected-resource")
-    status, headers, body = described_class.action(:show).call(Rack::MockRequest.env_for(url))
+  def get_metadata(script_name = "/mcp")
+    env = Rack::MockRequest.env_for(
+      "https://admin.example.com#{script_name}/.well-known/oauth-protected-resource",
+      "SCRIPT_NAME" => script_name, "PATH_INFO" => "/.well-known/oauth-protected-resource"
+    )
+    status, headers, body = described_class.action(:show).call(env)
     [status, headers, body.each.to_a.join]
   end
 
@@ -26,10 +30,8 @@ RSpec.describe ActiveadminMcp::ProtectedResourceController do
       )
     end
 
-    it "names the resource without a trailing slash when the mount path has one" do
-      ActiveadminMcp.config.mount_path = "/admin/mcp/"
-
-      _status, _headers, body = get_metadata("https://admin.example.com/admin/mcp/.well-known/oauth-protected-resource")
+    it "names the resource by the mount point the request arrived through, not the configured mount path" do
+      _status, _headers, body = get_metadata("/admin/mcp")
 
       expect(JSON.parse(body)["resource"]).to eq("https://admin.example.com/admin/mcp")
     end
