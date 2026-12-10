@@ -10,8 +10,25 @@ module E2E
     LOG_PATH = File.join(AppBuilder::APP_PATH, "log", "e2e.log")
 
     MINT_SCRIPT = <<~RUBY
-      user = AdminUser.find_by!(email: "#{AppBuilder::ADMIN_EMAIL}")
+      user = AdminUser.find_by!(email: ENV.fetch("E2E_TOKEN_EMAIL"))
       puts ActiveadminMcp::ApiToken.create!(user: user, name: "e2e").raw_token
+    RUBY
+
+    # Issues access tokens the way the host application's authorisation server
+    # would at the end of an OAuth flow, without driving the flow itself: the
+    # gem only consumes the tokens, it does not issue them.
+    ACCESS_TOKEN_MINT_SCRIPT = <<~RUBY
+      application = Doorkeeper::Application.find_or_create_by!(name: "e2e") do |client|
+        client.redirect_uri = "https://client.example.com/callback"
+      end
+      user = AdminUser.find_by!(email: ENV.fetch("E2E_TOKEN_EMAIL"))
+      access_token = Doorkeeper::AccessToken.create!(
+        application: application,
+        resource_owner_id: user.id,
+        scopes: ENV.fetch("E2E_TOKEN_SCOPES"),
+        expires_in: 3600
+      )
+      puts "ACCESS_TOKEN=\#{access_token.plaintext_token}"
     RUBY
 
     class BootError < StandardError; end
@@ -30,13 +47,27 @@ module E2E
         @instance = nil
       end
 
-      # Creates an API token for the seeded admin user and returns the raw
+      # Creates an API token for a seeded admin user and returns the raw
       # value, which the model only exposes at creation time.
-      def mint_token!
-        output = AppBuilder.run!(["bin/rails", "runner", MINT_SCRIPT])
+      def mint_token!(email: AppBuilder::ADMIN_EMAIL)
+        output = AppBuilder.run!(["bin/rails", "runner", MINT_SCRIPT], env: { "E2E_TOKEN_EMAIL" => email })
         token = output[/aamcp_[0-9a-f]{64}/]
 
         raise BootError, "Could not mint an API token:\n\n#{output}" unless token
+
+        token
+      end
+
+      # Creates a Doorkeeper access token for a seeded admin user, granted the
+      # given space-separated scopes, and returns its plaintext value.
+      def mint_access_token!(email:, scopes:)
+        output = AppBuilder.run!(
+          ["bin/rails", "runner", ACCESS_TOKEN_MINT_SCRIPT],
+          env: { "E2E_TOKEN_EMAIL" => email, "E2E_TOKEN_SCOPES" => scopes }
+        )
+        token = output[/^ACCESS_TOKEN=(\S+)$/, 1]
+
+        raise BootError, "Could not mint an OAuth access token:\n\n#{output}" unless token
 
         token
       end

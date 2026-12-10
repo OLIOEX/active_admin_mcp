@@ -7,11 +7,17 @@
 
 admin_email = ENV.fetch("E2E_ADMIN_EMAIL")
 admin_password = ENV.fetch("E2E_ADMIN_PASSWORD")
+outsider_email = ENV.fetch("E2E_OUTSIDER_EMAIL")
 
-AdminUser.find_or_initialize_by(email: admin_email).tap do |user|
-  user.password = admin_password
-  user.password_confirmation = admin_password
-  user.save!
+# The second admin user is outside the email domain the MCP server allows, so
+# the suite can prove its user requirements refuse a user who has a valid
+# token by every authentication method.
+[admin_email, outsider_email].each do |email|
+  AdminUser.find_or_initialize_by(email: email).tap do |user|
+    user.password = admin_password
+    user.password_confirmation = admin_password
+    user.save!
+  end
 end
 
 {
