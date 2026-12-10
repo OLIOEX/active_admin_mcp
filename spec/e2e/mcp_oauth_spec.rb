@@ -7,6 +7,9 @@ RSpec.describe "OAuth access tokens issued by the host application's Doorkeeper 
     @read_only_access_token = E2E::AppServer.mint_access_token!(email: E2E::AppBuilder::ADMIN_EMAIL, scopes: "read_only")
     @outsider_access_token = E2E::AppServer.mint_access_token!(email: E2E::AppBuilder::OUTSIDER_EMAIL, scopes: "admin_mcp")
     @outsider_api_token = E2E::AppServer.mint_token!(email: E2E::AppBuilder::OUTSIDER_EMAIL)
+    @mcp_disabled_access_token =
+      E2E::AppServer.mint_access_token!(email: E2E::AppBuilder::MCP_DISABLED_EMAIL, scopes: "admin_mcp")
+    @mcp_disabled_api_token = E2E::AppServer.mint_token!(email: E2E::AppBuilder::MCP_DISABLED_EMAIL)
   end
 
   def client_with(token)
@@ -49,6 +52,15 @@ RSpec.describe "OAuth access tokens issued by the host application's Doorkeeper 
       )
     end
 
+    it "is refused with 401 and an invalid_token challenge when the token's user lacks a required user attribute value" do
+      response = client_with(@mcp_disabled_access_token).post("tools/list")
+
+      expect(response.code).to eq("401")
+      expect(response["WWW-Authenticate"]).to eq(
+        %(Bearer resource_metadata="#{resource_metadata_url}", scope="admin_mcp", error="invalid_token")
+      )
+    end
+
     it "is refused with 401 and an invalid_token challenge when the token was never issued" do
       response = client_with("not-an-issued-access-token").post("tools/list")
 
@@ -80,6 +92,15 @@ RSpec.describe "OAuth access tokens issued by the host application's Doorkeeper 
 
     it "refuses a static API token whose user is outside the allowed email domains, since user requirements apply to every authentication method" do
       response = client_with(@outsider_api_token).post("tools/list")
+
+      expect(response.code).to eq("401")
+      expect(json_rpc_error_code(response)).to eq(-32_000)
+    end
+  end
+
+  describe "static API tokens and required user attributes" do
+    it "refuses a static API token whose user lacks a required user attribute value, since user requirements apply to every authentication method" do
+      response = client_with(@mcp_disabled_api_token).post("tools/list")
 
       expect(response.code).to eq("401")
       expect(json_rpc_error_code(response)).to eq(-32_000)

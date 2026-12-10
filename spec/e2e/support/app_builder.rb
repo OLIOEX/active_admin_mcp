@@ -49,6 +49,10 @@ module E2E
     # allows, so tokens minted for it must be refused.
     OUTSIDER_EMAIL = "outsider@example.org"
 
+    # An admin user inside the allowed domain but with `mcp_enabled` false,
+    # which the fixture's MCP initializer requires to be true.
+    MCP_DISABLED_EMAIL = "disabled@example.com"
+
     class BuildError < StandardError; end
 
     class << self
@@ -287,6 +291,7 @@ module E2E
           "E2E_ADMIN_EMAIL" => ADMIN_EMAIL,
           "E2E_ADMIN_PASSWORD" => ADMIN_PASSWORD,
           "E2E_OUTSIDER_EMAIL" => OUTSIDER_EMAIL,
+          "E2E_MCP_DISABLED_EMAIL" => MCP_DISABLED_EMAIL,
         }
       )
     end

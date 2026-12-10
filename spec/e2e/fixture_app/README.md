@@ -43,10 +43,12 @@ Each one exists to give a claim in the README something to bite on:
   prove `update` refuses a resource the admin UI would not let you edit.
 - `config/initializers/activeadmin_mcp_oauth.rb` configures the gem beyond
   what its generator writes: Doorkeeper access tokens alongside static API
-  tokens, the `admin_mcp` scope, a callable `authorization_servers`, and
-  `allowed_email_domains` of `example.com`. It loads after the generated
+  tokens, the `admin_mcp` scope, a callable `authorization_servers`,
+  `allowed_email_domains` of `example.com`, and `required_user_attributes` of
+  `{ mcp_enabled: true }`. It loads after the generated
   `activeadmin_mcp.rb`, so the suite can prove a token lacking the scope gets
-  403, an unknown token or a user outside the domain gets 401 with the right
+  403, an unknown token or a user outside the domain or with MCP switched off
+  gets 401 with the right
   challenge, static tokens keep working, and the protected resource metadata
   names what is configured here.
 - `config/initializers/doorkeeper.rb` and
@@ -60,13 +62,21 @@ Each one exists to give a claim in the README something to bite on:
   `status` column `posts` needs for the MCP action fixtures. They are checked
   in with fixed version numbers rather than produced by `rails generate model`,
   so the schema under test is visible and does not change from run to run.
-- `db/seeds.rb` seeds a second admin user, `outsider@example.org`, outside the
-  allowed email domain, so the suite can prove the user requirements refuse it
-  by every authentication method. It is restorative: it resets existing rows rather than only
+- `db/migrate/99990101000001_add_mcp_enabled_to_admin_users.rb` adds the
+  `mcp_enabled` boolean (default true) the initializer requires. Its version is
+  far in the future because `admin_users` is created by ActiveAdmin's
+  installer, whose migration is stamped with the time of the build, so no
+  fixed past version would run after it. Rails 7.2 refuses future versions by
+  default, which `config/initializers/migration_timestamps.rb` switches off.
+  That setting only affects which migration versions Rails accepts.
+- `db/seeds.rb` seeds two more admin users: `outsider@example.org`, outside the
+  allowed email domain, and `disabled@example.com`, inside it but with
+  `mcp_enabled` false, so the suite can prove each user requirement refuses a
+  user by every authentication method. It is restorative: it resets existing rows rather than only
   creating missing ones, because the suite's `update` examples mutate a post,
   the MCP action examples mutate a post's `status` (directly and via a batch
   action), and the generated application is cached between runs. It reads the
-  admin credentials and the outsider's email from the environment so that they
+  admin credentials and the other users' emails from the environment so that they
   are defined in exactly one place, `AppBuilder`.
 
 Two files here are not copied into the application:
