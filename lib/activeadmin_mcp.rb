@@ -25,6 +25,7 @@ module ActiveadminMcp
 
     def configure
       yield config
+      config.validate!
     end
   end
 end

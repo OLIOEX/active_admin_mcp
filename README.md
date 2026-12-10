@@ -598,7 +598,13 @@ end
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `authentication_method` | `nil` | Set to `:devise_token` to enable Bearer-token auth. |
+| `authentication_method` | `nil` | Set to `:devise_token` to enable Bearer-token auth. Shorthand for a single entry in `authentication_methods`. |
+| `authentication_methods` | `[]` | Enabled authentication methods: any of `:devise_token` and `:doorkeeper`. |
+| `doorkeeper_scopes` | `[]` | Scopes required of Doorkeeper access tokens. Must not be empty when `:doorkeeper` is enabled. |
+| `authorization_servers` | `[]` | Authorization server URLs (e.g. `"https://auth.example.com"`), or a callable returning them. |
+| `required_user_attributes` | `{}` | Attribute values a user must have to use the MCP server. |
+| `allowed_email_domains` | `[]` | Email domains a user must belong to. Empty allows any domain. |
+| `email_attribute` | `:email` | User attribute holding the email address. |
 | `user_class` | `"User"` | The Devise model class name. |
 | `current_user_method` | `:current_admin_user` | Controller method returning the current user. |
 | `menu_parent` | `nil` | Parent menu for the MCP Tokens page (e.g. `"Settings"`). |
