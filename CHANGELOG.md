@@ -47,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A static API token whose user no longer exists is now refused with 401. It
   used to authenticate a request with no user.
 
+- The `Bearer` scheme is matched in any letter case, as RFC 6750 requires, so
+  `bearer <token>` is now accepted for static API tokens too.
+
 ## [0.2.0] - 2026-09-21
 
 ### Added
@@ -256,5 +259,6 @@ Initial release.
   generator, an "MCP Tokens" ActiveAdmin page, and configurable auth header.
 - Configurable mount strategy (`:prepend`, `:append`, `:none`) and mount path.
 
-[Unreleased]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.1.0...HEAD
+[0.3.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OLIOEX/activeadmin_mcp/releases/tag/v0.1.0

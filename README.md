@@ -571,8 +571,18 @@ that is `/mcp/.well-known/oauth-protected-resource`:
 ```
 
 `resource` is built from the request's own scheme and host and the path the
-engine is actually mounted at, the same URL the challenge points at. The path is not found
-when `:doorkeeper` is not enabled.
+engine is actually mounted at, the same URL the challenge points at. The path
+is not found when `:doorkeeper` is not enabled.
+
+Behind a reverse proxy, make sure your application trusts its
+`X-Forwarded-Proto` and `X-Forwarded-Host` headers, or the advertised URLs
+will use the proxy's internal scheme and host rather than the public `https`
+ones.
+
+Clients find this document through the challenge header. If you want to serve
+clients that skip the challenge, you may also serve it at RFC 9728's root
+location, `/.well-known/oauth-protected-resource/mcp` for the default mount
+path, from your own routes.
 
 #### What your application must provide
 
@@ -725,7 +735,7 @@ end
 | `menu_parent` | `nil` | Parent menu for the MCP Tokens page (e.g. `"Settings"`). |
 | `mount_path` | `"/mcp"` | Path where the MCP server is mounted. |
 | `mount_strategy` | `:prepend` | Route mounting strategy: `:prepend`, `:append`, or `:none`. |
-| `auth_header_name` | `"Authorization"` | HTTP header to read the Bearer token from. |
+| `auth_header_name` | `"Authorization"` | HTTP header to read the Bearer token from (static API tokens only; Doorkeeper access tokens are always read from `Authorization`). |
 
 ### Route mounting
 

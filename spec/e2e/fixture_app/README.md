@@ -48,9 +48,8 @@ Each one exists to give a claim in the README something to bite on:
   `{ mcp_enabled: true }`. It loads after the generated
   `activeadmin_mcp.rb`, so the suite can prove a token lacking the scope gets
   403, an unknown token or a user outside the domain or with MCP switched off
-  gets 401 with the right
-  challenge, static tokens keep working, and the protected resource metadata
-  names what is configured here.
+  gets 401 with the right challenge, static tokens keep working, and the
+  protected resource metadata names what is configured here.
 - `config/initializers/doorkeeper.rb` and
   `db/migrate/20260101000008_create_doorkeeper_tables.rb` give the application
   a Doorkeeper of its own, as a host offering OAuth would have. The suite
@@ -72,12 +71,13 @@ Each one exists to give a claim in the README something to bite on:
 - `db/seeds.rb` seeds two more admin users: `outsider@example.org`, outside the
   allowed email domain, and `disabled@example.com`, inside it but with
   `mcp_enabled` false, so the suite can prove each user requirement refuses a
-  user by every authentication method. It is restorative: it resets existing rows rather than only
-  creating missing ones, because the suite's `update` examples mutate a post,
-  the MCP action examples mutate a post's `status` (directly and via a batch
-  action), and the generated application is cached between runs. It reads the
-  admin credentials and the other users' emails from the environment so that they
-  are defined in exactly one place, `AppBuilder`.
+  user by every authentication method. It is restorative: it resets existing
+  rows rather than only creating missing ones, because the suite's `update`
+  examples mutate a post, the MCP action examples mutate a post's `status`
+  (directly and via a batch action), and the generated application is cached
+  between runs. It reads the admin credentials and the other users' emails
+  from the environment so that they are defined in exactly one place,
+  `AppBuilder`.
 
 Two files here are not copied into the application:
 
