@@ -24,7 +24,7 @@ RSpec.describe "OAuth access tokens issued by the host application's Doorkeeper 
       expect(names).to include("list_resources", "query", "update")
     end
 
-    it "runs tools as the token's resource owner, reading records through the admin user's authorization" do
+    it "runs a tool call, not only the listing, when the token grants the configured scope to an allowed admin user" do
       result = client_with(@admin_access_token).call_tool("query", resource: "Post", q: { slug_eq: "small-gods" })
 
       expect(result["records"].map { |record| record["title"] }).to eq(["Small Gods"])

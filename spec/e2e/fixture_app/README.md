@@ -41,18 +41,33 @@ Each one exists to give a claim in the README something to bite on:
     tool.
 - `app/admin/authors.rb` registers `actions :index, :show`, so the suite can
   prove `update` refuses a resource the admin UI would not let you edit.
+- `config/initializers/activeadmin_mcp_oauth.rb` configures the gem beyond
+  what its generator writes: Doorkeeper access tokens alongside static API
+  tokens, the `admin_mcp` scope, a callable `authorization_servers`, and
+  `allowed_email_domains` of `example.com`. It loads after the generated
+  `activeadmin_mcp.rb`, so the suite can prove a token lacking the scope gets
+  403, an unknown token or a user outside the domain gets 401 with the right
+  challenge, static tokens keep working, and the protected resource metadata
+  names what is configured here.
+- `config/initializers/doorkeeper.rb` and
+  `db/migrate/20260101000008_create_doorkeeper_tables.rb` give the application
+  a Doorkeeper of its own, as a host offering OAuth would have. The suite
+  issues access tokens straight through `Doorkeeper::AccessToken` rather than
+  through an authorisation flow, because the gem only consumes tokens.
 - `app/models/*.rb` allowlist `ransackable_attributes`, which Ransack 4
   requires before it will filter on an attribute at all.
 - `db/migrate/*.rb` create the `authors` and `posts` tables, and add the
   `status` column `posts` needs for the MCP action fixtures. They are checked
   in with fixed version numbers rather than produced by `rails generate model`,
   so the schema under test is visible and does not change from run to run.
-- `db/seeds.rb` is restorative: it resets existing rows rather than only
+- `db/seeds.rb` seeds a second admin user, `outsider@example.org`, outside the
+  allowed email domain, so the suite can prove the user requirements refuse it
+  by every authentication method. It is restorative: it resets existing rows rather than only
   creating missing ones, because the suite's `update` examples mutate a post,
   the MCP action examples mutate a post's `status` (directly and via a batch
   action), and the generated application is cached between runs. It reads the
-  admin credentials from the environment so that they are defined in exactly
-  one place, `AppBuilder`.
+  admin credentials and the outsider's email from the environment so that they
+  are defined in exactly one place, `AppBuilder`.
 
 Two files here are not copied into the application:
 
