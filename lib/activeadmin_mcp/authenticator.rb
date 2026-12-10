@@ -9,7 +9,7 @@ module ActiveadminMcp
     REFUSALS_BY_PRECEDENCE = %i[missing invalid_token insufficient_scope].freeze
     CHALLENGE_ERRORS = %i[invalid_token insufficient_scope].freeze
     DOORKEEPER_HEADER_NAME = "Authorization".freeze
-    BEARER_PREFIX = "Bearer ".freeze
+    BEARER_PREFIX = /\ABearer /i
 
     def initialize(request)
       @request = request
@@ -90,14 +90,14 @@ module ActiveadminMcp
     end
 
     def required_scopes_granted?(access_token)
-      (config.doorkeeper_scopes.map(&:to_s) - access_token.scopes.to_a).empty?
+      (config.doorkeeper_scopes - access_token.scopes.to_a).empty?
     end
 
     def bearer_token(header_name)
       header = request.headers[header_name]
-      return unless header&.start_with?(BEARER_PREFIX)
+      return unless header&.match?(BEARER_PREFIX)
 
-      header.delete_prefix(BEARER_PREFIX)
+      header.sub(BEARER_PREFIX, "")
     end
   end
 end

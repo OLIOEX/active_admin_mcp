@@ -134,6 +134,12 @@ RSpec.describe ActiveadminMcp::Authenticator do
       expect(authenticate).to have_attributes(user: nil, error: :missing)
     end
 
+    it "accepts the bearer scheme in any letter case" do
+      headers["HTTP_AUTHORIZATION"] = "bearer #{create_access_token.token}"
+
+      expect(authenticate.user).to eq(user)
+    end
+
     it "reports missing credentials when the Authorization header is not a bearer token" do
       headers["HTTP_AUTHORIZATION"] = "Basic dXNlcjpwYXNz"
 
@@ -172,6 +178,18 @@ RSpec.describe ActiveadminMcp::Authenticator do
       headers["HTTP_X_MCP_AUTHORIZATION"] = "Bearer #{api_token.raw_token}"
 
       expect(authenticate).to have_attributes(user: nil, error: :invalid_token, api_token: nil)
+    end
+
+    it "accepts the bearer scheme in any letter case for a static API token" do
+      headers["HTTP_X_MCP_AUTHORIZATION"] = "BEARER #{api_token.raw_token}"
+
+      expect(authenticate.user).to eq(user)
+    end
+
+    it "reports missing credentials when the static header is not a bearer token" do
+      headers["HTTP_X_MCP_AUTHORIZATION"] = "Basic #{api_token.raw_token}"
+
+      expect(authenticate).to have_attributes(user: nil, error: :missing)
     end
 
     it "reports insufficient scope when the static header is absent and the OAuth token lacks the scope" do
