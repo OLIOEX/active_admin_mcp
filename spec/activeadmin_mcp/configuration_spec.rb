@@ -83,6 +83,7 @@ RSpec.describe ActiveadminMcp::Configuration do
     end
 
     it "raises when doorkeeper is enabled but not loaded" do
+      hide_const("Doorkeeper")
       config.authentication_methods = %i[doorkeeper]
       config.doorkeeper_scopes = %w[mcp]
       expect { config.validate! }.to raise_error(ActiveadminMcp::Error, /Doorkeeper/)
@@ -106,9 +107,11 @@ RSpec.describe ActiveadminMcp::Configuration do
     end
 
     it "validates the configuration after yielding" do
+      stub_const("Doorkeeper", Module.new)
+
       expect do
         ActiveadminMcp.configure { |configuration| configuration.authentication_methods = %i[doorkeeper] }
-      end.to raise_error(ActiveadminMcp::Error)
+      end.to raise_error(ActiveadminMcp::Error, /doorkeeper_scopes/)
     end
   end
 
