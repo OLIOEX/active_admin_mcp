@@ -68,6 +68,22 @@ RSpec.describe ActiveadminMcp::Configuration do
     end
   end
 
+  describe "list settings given nil" do
+    it "refuses nil doorkeeper_scopes rather than treating it as no scopes" do
+      expect { config.doorkeeper_scopes = nil }.to raise_error(ArgumentError, /doorkeeper_scopes/)
+    end
+
+    it "refuses nil allowed_email_domains rather than allowing every domain" do
+      expect { config.allowed_email_domains = nil }.to raise_error(ArgumentError, /allowed_email_domains.*\[\]/)
+    end
+
+    it "allows every domain only when given an explicit empty list" do
+      config.allowed_email_domains = []
+
+      expect(config.allowed_email_domains).to eq([])
+    end
+  end
+
   describe "authentication methods held by the configuration" do
     it "cannot be extended in place past the allow-list" do
       config.authentication_methods = %i[devise_token]

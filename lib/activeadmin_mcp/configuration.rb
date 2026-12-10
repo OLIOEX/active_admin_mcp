@@ -37,10 +37,14 @@ module ActiveadminMcp
     end
 
     def doorkeeper_scopes=(scopes)
+      raise ArgumentError, "doorkeeper_scopes must not be nil: name the scopes an access token must carry" if scopes.nil?
+
       @doorkeeper_scopes = Array(scopes).map(&:to_s)
     end
 
     def allowed_email_domains=(domains)
+      raise ArgumentError, "allowed_email_domains must not be nil: use [] explicitly to allow any domain" if domains.nil?
+
       @allowed_email_domains = Array(domains).map(&:to_s)
     end
 
