@@ -18,30 +18,22 @@ module ActiveadminMcp
     def authenticate_mcp_token!
       return unless ActiveadminMcp.config.authentication_enabled?
 
-      token = extract_bearer_token
-      unless token
-        render json: jsonrpc_error(-32_000, "Unauthorized"), status: :unauthorized
-        return
-      end
+      authenticator = Authenticator.new(request)
+      result = authenticator.call
+      return refuse_authentication(authenticator, result.error) unless result.user
 
-      api_token = ApiToken.find_by_raw_token(token)
-      unless api_token
-        render json: jsonrpc_error(-32_000, "Unauthorized"), status: :unauthorized
-        return
-      end
-
-      @current_mcp_user = api_token.user
-      api_token.touch_last_used!
+      @current_mcp_user = result.user
+      result.api_token&.touch_last_used!
     rescue ActiveRecord::StatementInvalid
       render json: jsonrpc_error(-32_000, "Authentication not configured — run migrations"),
              status: :internal_server_error
     end
 
-    def extract_bearer_token
-      header = request.headers[ActiveadminMcp.config.auth_header_name]
-      return nil unless header&.start_with?("Bearer ")
-
-      header.delete_prefix("Bearer ")
+    def refuse_authentication(authenticator, error)
+      challenge = authenticator.challenge(error)
+      response.headers["WWW-Authenticate"] = challenge if challenge
+      status = error == :insufficient_scope ? :forbidden : :unauthorized
+      render json: jsonrpc_error(-32_000, "Unauthorized"), status: status
     end
 
     def jsonrpc_error(code, message)

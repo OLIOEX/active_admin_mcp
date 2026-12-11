@@ -37,13 +37,21 @@ module E2E
     DATABASE_SNAPSHOT_PATH = "storage/seeded.sqlite3"
 
     # Tables holding state created after the snapshot was taken, which a reset
-    # must therefore leave alone. The API token is minted once the server is
-    # up, so restoring this table would revoke it and every subsequent request
-    # would come back 401.
-    SESSION_TABLES = %w[mcp_api_tokens].freeze
+    # must therefore leave alone. The API and OAuth access tokens are minted
+    # once the server is up, so restoring these tables would revoke them and
+    # every subsequent request would come back 401.
+    SESSION_TABLES = %w[mcp_api_tokens oauth_applications oauth_access_grants oauth_access_tokens].freeze
 
     ADMIN_EMAIL = "admin@example.com"
     ADMIN_PASSWORD = "password"
+
+    # An admin user outside the email domain the fixture's MCP initializer
+    # allows, so tokens minted for it must be refused.
+    OUTSIDER_EMAIL = "outsider@example.org"
+
+    # An admin user inside the allowed domain but with `mcp_enabled` false,
+    # which the fixture's MCP initializer requires to be true.
+    MCP_DISABLED_EMAIL = "disabled@example.com"
 
     class BuildError < StandardError; end
 
@@ -279,7 +287,12 @@ module E2E
     def seed
       run!(
         ["bin/rails", "db:seed"],
-        env: { "E2E_ADMIN_EMAIL" => ADMIN_EMAIL, "E2E_ADMIN_PASSWORD" => ADMIN_PASSWORD }
+        env: {
+          "E2E_ADMIN_EMAIL" => ADMIN_EMAIL,
+          "E2E_ADMIN_PASSWORD" => ADMIN_PASSWORD,
+          "E2E_OUTSIDER_EMAIL" => OUTSIDER_EMAIL,
+          "E2E_MCP_DISABLED_EMAIL" => MCP_DISABLED_EMAIL,
+        }
       )
     end
   end

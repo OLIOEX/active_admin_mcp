@@ -1,6 +1,9 @@
 require_relative "activeadmin_mcp/version"
 require_relative "activeadmin_mcp/configuration"
 require_relative "activeadmin_mcp/authorization"
+require_relative "activeadmin_mcp/user_requirements"
+require_relative "activeadmin_mcp/protected_resource"
+require_relative "activeadmin_mcp/authenticator"
 require_relative "activeadmin_mcp/active_admin_ext"
 require_relative "activeadmin_mcp/action_definition"
 require_relative "activeadmin_mcp/action_schema"
@@ -25,6 +28,7 @@ module ActiveadminMcp
 
     def configure
       yield config
+      config.validate!
     end
   end
 end

@@ -40,7 +40,10 @@ The server is a Rails engine mounted inside your application (by default at
   action are refused, and `describe_form` will tell a client what a given
   resource's form accepts before it tries.
 - **Authentication is optional but built in.** Enable Bearer-token auth and the
-  installer adds an "MCP Tokens" management page to your ActiveAdmin panel.
+  installer adds an "MCP Tokens" management page to your ActiveAdmin panel. An
+  application that already runs a [Doorkeeper](https://github.com/doorkeeper-gem/doorkeeper)
+  authorisation server can accept its OAuth access tokens as well, so MCP
+  clients sign users in rather than asking them to paste a token.
 
 ## Requirements
 
@@ -499,6 +502,128 @@ end
 }
 ```
 
+### OAuth with Doorkeeper
+
+If your application runs [Doorkeeper](https://github.com/doorkeeper-gem/doorkeeper),
+the MCP server can accept the access tokens it issues. An MCP client that
+supports OAuth then needs only the server's URL: it is refused, follows the
+refusal to your authorisation server, signs the user in, and comes back with a
+token. Static API tokens keep working alongside it.
+
+```ruby
+ActiveadminMcp.configure do |config|
+  config.authentication_methods = %i[devise_token doorkeeper]
+  config.user_class = "AdminUser"
+
+  config.doorkeeper_scopes = %w[admin_mcp]
+  config.authorization_servers = ["https://admin.example.com"]
+
+  config.allowed_email_domains = %w[example.com]
+  config.required_user_attributes = { mcp_enabled: true }
+end
+```
+
+| Option | Description |
+|--------|-------------|
+| `authentication_methods` | Include `:doorkeeper`, alone or with `:devise_token`. An unknown method raises `ArgumentError`. |
+| `doorkeeper_scopes` | Scopes an access token must have been granted, all of them. Must not be empty: with no scope configured every access token would be accepted, so the configuration is refused at boot instead. Register the same scopes with Doorkeeper (`default_scopes` or `optional_scopes`) so clients can ask for them. |
+| `authorization_servers` | The issuer URLs of your authorisation server, or a callable returning them, which is called on every metadata request. |
+| `allowed_email_domains`, `required_user_attributes`, `email_attribute` | User requirements, described below. |
+
+Doorkeeper is not a dependency of this gem; your application brings its own.
+
+#### How an access token is checked
+
+Access tokens are always read from the `Authorization` header as
+`Bearer <token>`, whatever `auth_header_name` says; that setting applies to
+static API tokens only. A token is accepted when Doorkeeper says it is neither
+revoked nor expired, it has been granted every scope in `doorkeeper_scopes`,
+and its resource owner is a `user_class` record that meets the user
+requirements. A token whose `resource_owner_type` names another model is
+refused.
+
+A refused request gets a JSON-RPC error and a `WWW-Authenticate` challenge
+pointing the client at the protected resource metadata and naming the scopes
+to ask for:
+
+| Request | Status | `WWW-Authenticate` |
+|---------|--------|--------------------|
+| No token | 401 | `Bearer resource_metadata="https://admin.example.com/mcp/.well-known/oauth-protected-resource", scope="admin_mcp"` |
+| Unknown, revoked or expired token, or a user who fails the requirements | 401 | The same, with `, error="invalid_token"` |
+| A valid token missing a required scope | 403 | The same, with `, error="insufficient_scope"` |
+
+Without `:doorkeeper` enabled, refusals carry no challenge, as before.
+
+#### Protected resource metadata
+
+With `:doorkeeper` enabled, the engine serves
+[OAuth protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728)
+under its own mount path, without authentication. With the default mount path
+that is `/mcp/.well-known/oauth-protected-resource`:
+
+```json
+{
+  "resource": "https://admin.example.com/mcp",
+  "authorization_servers": ["https://admin.example.com"],
+  "scopes_supported": ["admin_mcp"],
+  "bearer_methods_supported": ["header"]
+}
+```
+
+`resource` is built from the request's own scheme and host and the path the
+engine is actually mounted at, the same URL the challenge points at. The path
+is not found when `:doorkeeper` is not enabled.
+
+Behind a reverse proxy, make sure your application trusts its
+`X-Forwarded-Proto` and `X-Forwarded-Host` headers, or the advertised URLs
+will use the proxy's internal scheme and host rather than the public `https`
+ones.
+
+Clients find this document through the challenge header. If you want to serve
+clients that skip the challenge, you may also serve it at RFC 9728's root
+location, `/.well-known/oauth-protected-resource/mcp` for the default mount
+path, from your own routes.
+
+#### What your application must provide
+
+This gem is a resource server only: it checks tokens, it does not issue them.
+Your application runs the authorisation server, which means:
+
+- signing users in, and asking for their consent;
+- registering clients, including dynamic client registration
+  ([RFC 7591](https://www.rfc-editor.org/rfc/rfc7591)) if you want MCP clients
+  to register themselves;
+- issuing access tokens through Doorkeeper, granted the scopes in
+  `doorkeeper_scopes`;
+- serving authorisation server metadata
+  ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)) at
+  `/.well-known/oauth-authorization-server` for every URL in
+  `authorization_servers`, so clients can find the endpoints above.
+
+#### User requirements
+
+`allowed_email_domains` and `required_user_attributes` restrict who may use the
+MCP server at all, on top of whatever your authorization adapter allows. They
+apply to every authentication method, static API tokens included, and they are
+checked on every request rather than when a token is issued, so a user who
+moves out of an allowed domain or loses a required attribute is refused at
+once, with tokens they already hold.
+
+- `allowed_email_domains`: the domain of the user's email address, read from
+  `email_attribute` (`:email` by default), must be one of these. Compared
+  case-insensitively. Empty allows any domain.
+- `required_user_attributes`: each attribute must equal the given value, for
+  example `{ mcp_enabled: true }`. A user that does not respond to one of the
+  attributes is refused.
+
+#### Connecting a client
+
+Give the client the server's URL and no header:
+
+```bash
+claude mcp add --transport http my-app https://admin.example.com/mcp/
+```
+
 ## Claude Desktop (MCPB bundle)
 
 Claude Code talks to the server over HTTP directly, but **Claude Desktop** cannot:
@@ -598,13 +723,19 @@ end
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `authentication_method` | `nil` | Set to `:devise_token` to enable Bearer-token auth. |
+| `authentication_method` | `nil` | Set to `:devise_token` to enable Bearer-token auth. Shorthand for a single entry in `authentication_methods`. |
+| `authentication_methods` | `[]` | Enabled authentication methods: any of `:devise_token` and `:doorkeeper`. |
+| `doorkeeper_scopes` | `[]` | Scopes required of Doorkeeper access tokens. Must not be empty when `:doorkeeper` is enabled. |
+| `authorization_servers` | `[]` | Authorization server URLs (e.g. `"https://auth.example.com"`), or a callable returning them. |
+| `required_user_attributes` | `{}` | Attribute values a user must have to use the MCP server. |
+| `allowed_email_domains` | `[]` | Email domains a user must belong to. Empty allows any domain. |
+| `email_attribute` | `:email` | User attribute holding the email address. |
 | `user_class` | `"User"` | The Devise model class name. |
 | `current_user_method` | `:current_admin_user` | Controller method returning the current user. |
 | `menu_parent` | `nil` | Parent menu for the MCP Tokens page (e.g. `"Settings"`). |
 | `mount_path` | `"/mcp"` | Path where the MCP server is mounted. |
 | `mount_strategy` | `:prepend` | Route mounting strategy: `:prepend`, `:append`, or `:none`. |
-| `auth_header_name` | `"Authorization"` | HTTP header to read the Bearer token from. |
+| `auth_header_name` | `"Authorization"` | HTTP header to read the Bearer token from (static API tokens only; Doorkeeper access tokens are always read from `Authorization`). |
 
 ### Route mounting
 

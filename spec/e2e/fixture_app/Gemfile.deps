@@ -12,3 +12,7 @@ gem "sassc-rails"
 gem "json", "< 2.9"
 
 gem "activeadmin_mcp", path: "GEM_PATH"
+
+# The gem does not depend on Doorkeeper: an application offering OAuth brings
+# its own, as this one does.
+gem "doorkeeper", "~> 5.6"

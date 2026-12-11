@@ -5,6 +5,27 @@ ActiveadminMcp.configure do |config|
   #
   # config.authentication_method = :devise_token
 
+  # To also accept OAuth access tokens issued by your application's own
+  # Doorkeeper authorisation server, list both methods. Static API tokens keep
+  # working. See "OAuth with Doorkeeper" in the README for what your
+  # authorisation server must provide.
+  # config.authentication_methods = %i[devise_token doorkeeper]
+
+  # Scopes a Doorkeeper access token must have been granted, all of them.
+  # Required when :doorkeeper is enabled; register them with Doorkeeper too.
+  # config.doorkeeper_scopes = %w[admin_mcp]
+
+  # Issuer URLs of your authorisation server, advertised in the protected
+  # resource metadata at <mount_path>/.well-known/oauth-protected-resource.
+  # May be a callable, which is called on every metadata request.
+  # config.authorization_servers = ["https://admin.example.com"]
+
+  # Who may use the MCP server at all, whichever way they authenticate,
+  # checked on every request.
+  # config.allowed_email_domains = %w[example.com]
+  # config.required_user_attributes = { mcp_enabled: true }
+  # config.email_attribute = :email
+
   # The Devise model class used for authentication.
   # config.user_class = "User"
 

@@ -5,7 +5,61 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-11
+
+### Added
+
+- OAuth access tokens issued by the host application's own
+  [Doorkeeper](https://github.com/doorkeeper-gem/doorkeeper) authorisation
+  server. Enable them with `authentication_methods = %i[devise_token doorkeeper]`
+  (or `:doorkeeper` alone) and name the scopes a token must carry in
+  `doorkeeper_scopes`, which must not be empty. A token is read from the
+  `Authorization` header and accepted when it is neither revoked nor expired,
+  has been granted every configured scope, and belongs to a `user_class`
+  record. Doorkeeper is not a dependency of the gem; the application brings its
+  own, and runs the authorisation server itself.
+
+- A `WWW-Authenticate` challenge on refused requests when Doorkeeper is
+  enabled, pointing the client at the protected resource metadata and naming
+  the required scopes: 401 with `error="invalid_token"` for a token that is
+  unknown, revoked, expired or whose user fails the requirements, 403 with
+  `error="insufficient_scope"` for a valid token missing a scope, and no
+  `error` when there was no token at all.
+
+- OAuth protected resource metadata (RFC 9728) at
+  `<mount_path>/.well-known/oauth-protected-resource`, served without
+  authentication when Doorkeeper is enabled, naming the resource, the
+  `authorization_servers` (a list or a callable), the scopes and header-only
+  bearer tokens.
+
+- User requirements: `allowed_email_domains` (read from `email_attribute`) and
+  `required_user_attributes` restrict who may use the MCP server at all. They
+  apply to every authentication method, static API tokens included, and are
+  checked on every request.
+
+### Changed
+
+- An unknown `authentication_method` or `authentication_methods` entry now
+  raises `ArgumentError` at boot. It used to disable authentication silently,
+  leaving the MCP server open. **Breaking** for an application whose
+  initializer names a method that does not exist.
+
+- A static API token whose user no longer exists is now refused with 401. It
+  used to authenticate a request with no user.
+
+- The `Bearer` scheme is matched in any letter case, as RFC 6750 requires, so
+  `bearer <token>` is now accepted for static API tokens too.
+
+- `doorkeeper_scopes` and `allowed_email_domains` are coerced to arrays of
+  strings, and setting either to `nil` raises `ArgumentError`, so a missing
+  value (for example an unset environment variable) can never be read as
+  "any domain". Use `[]` explicitly to allow any domain. `authentication_methods`
+  is stored frozen, so it cannot be changed in place past the allow-list.
+
+- This release is 1.0.0: the configuration and behaviour documented in the
+  README are now the stable public interface.
+
+## [0.2.0] - 2026-09-21
 
 ### Added
 
@@ -214,5 +268,6 @@ Initial release.
   generator, an "MCP Tokens" ActiveAdmin page, and configurable auth header.
 - Configurable mount strategy (`:prepend`, `:append`, `:none`) and mount path.
 
-[Unreleased]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.1.0...HEAD
+[1.0.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.2.0...v1.0.0
+[0.2.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OLIOEX/activeadmin_mcp/releases/tag/v0.1.0
