@@ -48,6 +48,12 @@ Each one exists to give a claim in the README something to bite on:
   requests `ActiveadminMcp.dispatched?` recognises, so the suite can prove an
   MCP write is recognised and an admin UI write, even one carrying a header
   named like the marker, is not.
+- `app/admin/bookings.rb` declares `permit_params` as a block that permits
+  `code` only when `params[:action]` is `create` and `secret_note` only when
+  `ActiveadminMcp.dispatched?` is false, under a `resource_params` widened to
+  permit! everything, so the suite can prove the block is answered for the
+  request the MCP write is dispatched as: `code` is written on create but not
+  on update, and `secret_note` is never written.
 - `config/initializers/activeadmin_mcp_oauth.rb` configures the gem beyond
   what its generator writes: Doorkeeper access tokens alongside static API
   tokens, the `admin_mcp` scope, a callable `authorization_servers`,

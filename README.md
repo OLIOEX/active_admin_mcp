@@ -128,8 +128,11 @@ action, so a write from MCP is the same write the admin UI makes:
   `Tag`) is refused outright, with a message saying so — ActiveAdmin cannot
   write such a resource through its own forms either. A block-form
   `permit_params` is evaluated in controller context as the authenticated MCP
-  user, so a block varying the writable set by user gets the same answer it
-  would give that user in admin. The gem filters the attributes itself before
+  user, against the same request the write is then dispatched as — its
+  `params[:action]` is `create` or `update`, `params[:id]` is the record's, and
+  `ActiveadminMcp.dispatched?(request)` is true — so a block varying the
+  writable set by user or by action gets the same answer it would give that
+  user in admin, and one can leave fields out of MCP writes altogether. The gem filters the attributes itself before
   dispatching, so this holds even when a controller overrides
   `resource_params` to permit more (for example with `permit!`): an MCP write
   only ever carries what `permit_params` names.

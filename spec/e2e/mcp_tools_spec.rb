@@ -361,6 +361,47 @@ RSpec.describe "the MCP tools" do
     end
   end
 
+  # A block-form permit_params is answered for the request the write is
+  # dispatched as. Under the fixture's widened resource_params its answer is
+  # the only filter, so answering for any other request writes the wrong set.
+  describe "a block-form permit_params that narrows by the action and by whether the write came through MCP" do
+    def booking(name)
+      client.call_tool("query", resource: "Booking", q: { name_eq: name })["records"].first
+    end
+
+    it "creates a record with an attribute the block permits only when the action is create" do
+      result = client.call_tool("create", resource: "Booking", attributes: { name: "Winter feast", code: "WF1" })
+
+      expect(result["error"]).to be_nil
+      expect(result["created"]).to contain_exactly("name", "code")
+      expect(booking("Winter feast")["code"]).to eq("WF1")
+    end
+
+    it "does not update an attribute the block permits only when the action is create" do
+      client.call_tool(
+        "update",
+        resource: "Booking",
+        id: booking("Harvest supper")["id"],
+        attributes: { name: "Autumn supper", code: "tampered" }
+      )
+
+      expect(booking("Autumn supper")["code"]).to eq("HS1")
+    end
+
+    it "never writes an attribute the block withholds from requests ActiveadminMcp.dispatched? recognises" do
+      result = client.call_tool(
+        "update",
+        resource: "Booking",
+        id: booking("Harvest supper")["id"],
+        attributes: { name: "Autumn supper", secret_note: "tampered" }
+      )
+
+      expect(result["updated"]).to eq(["name"])
+      expect(booking("Autumn supper")["secret_note"]).to eq("Allergies on file")
+      expect(booking("Spring lunch")["secret_note"]).to eq("Booked by phone")
+    end
+  end
+
   # ActiveadminMcp.dispatched? lets host code tell an MCP write from the same
   # write made in the admin UI. The fixture's Venue controller withholds
   # secret_note from MCP writes with a before_action that asks it.

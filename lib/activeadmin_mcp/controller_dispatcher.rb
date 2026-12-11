@@ -22,12 +22,9 @@ module ActiveadminMcp
     # of thing a synthesized request can blow up on. Its return value is
     # ignored and an exception inside it never reaches the caller.
     def call(action:, path:, verb: :get, params: {}, path_params: {})
-      controller = controller_with_mcp_user
-      request = build_request(path: path, verb: verb, params: params, action: action, path_params: path_params)
-      response = ActionDispatch::Response.new
-
-      controller.set_request!(request)
-      controller.set_response!(response)
+      controller = controller_for_request(action: action, path: path, verb: verb, params: params, path_params: path_params)
+      request = controller.request
+      response = controller.response
 
       begin
         controller.process(action)
@@ -41,6 +38,17 @@ module ActiveadminMcp
       ensure
         inspect_controller(controller, action) { |processed| yield processed } if block_given?
       end
+    end
+
+    # A controller holding the request a dispatch of this action would make,
+    # unprocessed. Public so a caller can ask that controller questions — what
+    # its permit_params allows — in exactly the context the dispatch will run
+    # in: the same action, path params and ActiveadminMcp.dispatched? answer.
+    def controller_for_request(action:, path:, verb: :get, params: {}, path_params: {})
+      controller = controller_with_mcp_user
+      controller.set_request!(build_request(path: path, verb: verb, params: params, action: action, path_params: path_params))
+      controller.set_response!(ActionDispatch::Response.new)
+      controller
     end
 
     # A controller instance for this resource with the MCP user injected, ready

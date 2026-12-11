@@ -85,6 +85,17 @@ ActiveRecord::Schema.define do
     t.timestamps
   end
 
+  # Registered with a block-form permit_params that narrows by the action and
+  # by ActiveadminMcp.dispatched?, under a resource_params widened to permit!
+  # everything, so a spec can prove the block is resolved against the request
+  # the write is dispatched as rather than a bare controller.
+  create_table :bookings, force: true do |t|
+    t.string :name
+    t.string :code
+    t.string :secret_note
+    t.timestamps
+  end
+
   create_table :admin_users, force: true do |t|
     t.string :email
     t.timestamps
@@ -107,6 +118,7 @@ class AdminUser < ActiveRecord::Base; end
 class Room < ActiveRecord::Base
   belongs_to :venue
 end
+class Booking < ActiveRecord::Base; end
 class Venue < ActiveRecord::Base
   has_many :rooms
   accepts_nested_attributes_for :rooms
@@ -267,7 +279,22 @@ ActiveAdmin.register Roster do
 end
 
 ActiveAdmin.register Venue do
-  permit_params :name, rooms_attributes: [:label]
+  permit_params :name, room_ids: [], rooms_attributes: [:label]
+
+  controller do
+    def resource_params
+      [(params[resource_request_name] || params[resource_instance_name]).try(:permit!) || {}]
+    end
+  end
+end
+
+ActiveAdmin.register Booking do
+  permit_params do
+    permitted = [:name]
+    permitted << :code if params[:action] == "create"
+    permitted << :secret_note unless ActiveadminMcp.dispatched?(request)
+    permitted
+  end
 
   controller do
     def resource_params

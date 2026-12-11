@@ -21,15 +21,14 @@ module ActiveadminMcp
     def create(attributes:)
       return error("Resource is not creatable: #{resource_name}") unless exposes?(CREATE)
 
-      permitted = resolve_permitted(attributes)
+      request = { action: CREATE, verb: :post, path: @config.route_collection_path }
+      permitted = resolve_permitted(attributes, **request)
       refusal = permit_refusal(permitted)
       return refusal if refusal
       return error("Not authorized to create #{resource_name}") unless authorized?(CREATE, @config.resource_class)
 
       write(
-        action: CREATE,
-        verb: :post,
-        path: @config.route_collection_path,
+        **request,
         attributes: permitted,
         written: permitted.keys,
         written_key: :created,
@@ -43,19 +42,22 @@ module ActiveadminMcp
       record = @resource[:model].find_by(id: id)
       return error("Record not found: #{resource_name}##{id}") unless record
 
-      permitted = resolve_permitted(attributes)
+      request = {
+        action: UPDATE,
+        verb: :patch,
+        path: @config.route_instance_path(record),
+        path_params: { id: record.to_param },
+      }
+      permitted = resolve_permitted(attributes, **request)
       refusal = permit_refusal(permitted)
       return refusal if refusal
       return error("Not authorized to update #{resource_name}##{id}") unless authorized?(UPDATE, record)
 
       write(
-        action: UPDATE,
-        verb: :patch,
-        path: @config.route_instance_path(record),
+        **request,
         attributes: permitted,
         written: permitted.keys,
         written_key: :updated,
-        path_params: { id: record.to_param },
         description: "Update #{resource_name}##{id}"
       )
     end
@@ -137,15 +139,17 @@ module ActiveadminMcp
     # host application may override to permit everything; filtering here keeps
     # an MCP write to what permit_params names whatever resource_params does.
     #
-    # The controller carries the MCP user, because ActiveAdmin instance_execs a
-    # block-form permit_params on it: a block reading current_admin_user raises
-    # on a bare instance, and the rescue below would then report a resource
-    # that permits plenty as one that permits nothing.
-    def resolve_permitted(attributes)
+    # ActiveAdmin instance_execs a block-form permit_params on the controller,
+    # so it is resolved on one holding the very request the write will be
+    # dispatched as: the MCP user, the action and record id in params, and
+    # ActiveadminMcp.dispatched? true. A block narrowing by any of those then
+    # answers for the real write rather than for a bare controller — and a
+    # block that raises is reported as permitting nothing, never everything.
+    def resolve_permitted(attributes, action:, verb:, path:, path_params: {})
       param_key = @config.param_key.to_sym
-      controller = ControllerDispatcher.new(config: @config, current_user: @current_user)
-                                       .controller_with_mcp_user
-      controller.params = ActionController::Parameters.new(param_key => attributes)
+      controller = ControllerDispatcher.new(config: @config, current_user: @current_user).controller_for_request(
+        action: action, verb: verb, path: path, params: { param_key => attributes }, path_params: path_params
+      )
       permitted = controller.send(:permitted_params)
       scoped = permitted && permitted[param_key]
       scoped&.to_h&.deep_symbolize_keys

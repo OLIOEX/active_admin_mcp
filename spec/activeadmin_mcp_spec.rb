@@ -46,5 +46,11 @@ RSpec.describe ActiveadminMcp do
 
       expect(described_class.dispatched?(ActionDispatch::Request.new(env))).to be(false)
     end
+
+    it "is false for a request whose dispatch marker is anything other than true itself" do
+      env = Rack::MockRequest.env_for("/admin/venues/1", method: "PATCH", "activeadmin_mcp.dispatch" => "true")
+
+      expect(described_class.dispatched?(ActionDispatch::Request.new(env))).to be(false)
+    end
   end
 end

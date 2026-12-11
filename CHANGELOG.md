@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `permit_params` does not name. Nested `*_attributes` are filtered the same
   way.
 
+- A block-form `permit_params` is evaluated against the request the write is
+  dispatched as, so `params[:action]`, `params[:id]` and
+  `ActiveadminMcp.dispatched?(request)` read inside it answer for the real
+  `create` or `update`. It used to be evaluated against a controller with no
+  request, so a block narrowing by any of those answered for the wrong
+  request.
+
 ### Added
 
 - `ActiveadminMcp.dispatched?(request)`, true only for the requests the gem

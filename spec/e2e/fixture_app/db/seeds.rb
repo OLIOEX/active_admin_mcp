@@ -85,3 +85,17 @@ end
     venue.save!
   end
 end
+
+# Written by the examples covering a block-form `permit_params` that narrows by
+# the action and by `ActiveadminMcp.dispatched?`. Two rows, so an example
+# rewriting one can assert the other was left alone.
+{
+  "Harvest supper" => ["HS1", "Allergies on file"],
+  "Spring lunch" => ["SL1", "Booked by phone"],
+}.each do |name, (code, secret_note)|
+  Booking.find_or_initialize_by(name: name).tap do |booking|
+    booking.code = code
+    booking.secret_note = secret_note
+    booking.save!
+  end
+end
