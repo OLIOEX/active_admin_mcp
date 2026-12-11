@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.0] - Unreleased
+## [1.0.0] - 2026-12-11
 
 ### Added
 
@@ -49,6 +49,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `Bearer` scheme is matched in any letter case, as RFC 6750 requires, so
   `bearer <token>` is now accepted for static API tokens too.
+
+- `doorkeeper_scopes` and `allowed_email_domains` are coerced to arrays of
+  strings, and setting either to `nil` raises `ArgumentError`, so a missing
+  value (for example an unset environment variable) can never be read as
+  "any domain". Use `[]` explicitly to allow any domain. `authentication_methods`
+  is stored frozen, so it cannot be changed in place past the allow-list.
+
+- This release is 1.0.0: the configuration and behaviour documented in the
+  README are now the stable public interface.
 
 ## [0.2.0] - 2026-09-21
 
@@ -259,6 +268,6 @@ Initial release.
   generator, an "MCP Tokens" ActiveAdmin page, and configurable auth header.
 - Configurable mount strategy (`:prepend`, `:append`, `:none`) and mount path.
 
-[0.3.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.2.0...HEAD
+[1.0.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OLIOEX/activeadmin_mcp/releases/tag/v0.1.0
