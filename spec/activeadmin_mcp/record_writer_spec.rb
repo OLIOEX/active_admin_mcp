@@ -11,6 +11,8 @@ RSpec.describe ActiveadminMcp::RecordWriter do
     Placement.delete_all
     Volunteer.delete_all
     Sighting.delete_all
+    Room.delete_all
+    Venue.delete_all
     AdminUser.delete_all
   end
 
@@ -111,6 +113,45 @@ RSpec.describe ActiveadminMcp::RecordWriter do
 
       expect(result[:error]).to be_nil
       expect(placement.reload.notes).to eq("Weekends")
+    end
+  end
+
+  # ActiveAdmin filters a write through permit_params only by way of
+  # resource_params, which a host application may override to permit
+  # everything. Dispatching the client's full attribute hash would then save
+  # every column the client named, whatever permit_params says.
+  describe "a resource whose controller widens resource_params to permit everything" do
+    let(:venues) { ActiveadminMcp::ResourceRegistry.find("Venue") }
+
+    it "creates the record with only the attributes permit_params names" do
+      result = writer(venues).create(attributes: { "name" => "Hall", "verified" => true })
+
+      expect(result[:error]).to be_nil
+      expect(result[:created]).to eq([:name])
+      expect(Venue.find(result[:id])).to have_attributes(name: "Hall", verified: false)
+    end
+
+    it "updates only the attributes permit_params names, leaving the rest unchanged" do
+      venue = Venue.create!(name: "Hall")
+
+      result = writer(venues).update(id: venue.id, attributes: { "name" => "Annexe", "verified" => true })
+
+      expect(result[:error]).to be_nil
+      expect(result[:updated]).to eq([:name])
+      expect(venue.reload).to have_attributes(name: "Annexe", verified: false)
+    end
+
+    it "writes the nested attributes permit_params names and drops the nested ones it does not" do
+      venue = Venue.create!(name: "Hall")
+
+      result = writer(venues).update(
+        id: venue.id,
+        attributes: { "rooms_attributes" => [{ "label" => "Main", "capacity" => 500 }] }
+      )
+
+      expect(result[:error]).to be_nil
+      expect(result[:updated]).to eq([:rooms_attributes])
+      expect(venue.rooms.reload.map { |room| [room.label, room.capacity] }).to eq([["Main", nil]])
     end
   end
 

@@ -67,6 +67,24 @@ ActiveRecord::Schema.define do
     t.timestamps
   end
 
+  # Registered with permit_params naming `name` and nested rooms' `label`, but
+  # with a controller that widens resource_params to permit! everything
+  # submitted, as some host applications do globally. `verified` and a room's
+  # `capacity` are what the widening would let through, so a spec can prove a
+  # write carries only what permit_params names, nested attributes included.
+  create_table :venues, force: true do |t|
+    t.string :name
+    t.boolean :verified, default: false
+    t.timestamps
+  end
+
+  create_table :rooms, force: true do |t|
+    t.references :venue
+    t.string :label
+    t.integer :capacity
+    t.timestamps
+  end
+
   create_table :admin_users, force: true do |t|
     t.string :email
     t.timestamps
@@ -86,6 +104,13 @@ class Shift < ActiveRecord::Base
 end
 class Sighting < ActiveRecord::Base; end
 class AdminUser < ActiveRecord::Base; end
+class Room < ActiveRecord::Base
+  belongs_to :venue
+end
+class Venue < ActiveRecord::Base
+  has_many :rooms
+  accepts_nested_attributes_for :rooms
+end
 
 require "active_admin"
 
@@ -238,6 +263,16 @@ ActiveAdmin.register Roster do
   form do |f|
     f.inputs
     f.actions
+  end
+end
+
+ActiveAdmin.register Venue do
+  permit_params :name, rooms_attributes: [:label]
+
+  controller do
+    def resource_params
+      [(params[resource_request_name] || params[resource_instance_name]).try(:permit!) || {}]
+    end
   end
 end
 

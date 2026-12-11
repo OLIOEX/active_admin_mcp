@@ -70,3 +70,18 @@ Tag.find_or_initialize_by(name: "fantasy").save!
     assignment.save!
   end
 end
+
+# Written by the examples covering a widened `resource_params` and a
+# `before_action` that recognises MCP writes. Two rows, so an example rewriting
+# one can assert the other was left alone. Neither is `verified`, which is
+# outside `permit_params`, so an example can prove a write never reaches it.
+{
+  "Corn Exchange" => "Side door code 1234",
+  "Drill Hall" => "Keys with the caretaker",
+}.each do |name, secret_note|
+  Venue.find_or_initialize_by(name: name).tap do |venue|
+    venue.secret_note = secret_note
+    venue.verified = false
+    venue.save!
+  end
+end

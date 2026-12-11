@@ -41,6 +41,10 @@ Each one exists to give a claim in the README something to bite on:
     tool.
 - `app/admin/authors.rb` registers `actions :index, :show`, so the suite can
   prove `update` refuses a resource the admin UI would not let you edit.
+- `app/admin/venues.rb` permits `name` and `secret_note`, but its controller
+  overrides `resource_params` to permit! everything submitted, so the suite can
+  prove `create` and `update` still write only what `permit_params` names
+  (`verified` is outside it).
 - `config/initializers/activeadmin_mcp_oauth.rb` configures the gem beyond
   what its generator writes: Doorkeeper access tokens alongside static API
   tokens, the `admin_mcp` scope, a callable `authorization_servers`,

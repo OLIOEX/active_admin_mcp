@@ -30,7 +30,7 @@ module ActiveadminMcp
         action: CREATE,
         verb: :post,
         path: @config.route_collection_path,
-        attributes: attributes,
+        attributes: permitted,
         written: permitted.keys,
         written_key: :created,
         description: "Create #{resource_name}"
@@ -52,7 +52,7 @@ module ActiveadminMcp
         action: UPDATE,
         verb: :patch,
         path: @config.route_instance_path(record),
-        attributes: attributes,
+        attributes: permitted,
         written: permitted.keys,
         written_key: :updated,
         path_params: { id: record.to_param },
@@ -114,9 +114,7 @@ module ActiveadminMcp
     end
 
     # Turns what the controller says it would permit into a refusal, or nil to
-    # go ahead. The answer is not used to filter the write — dispatch means
-    # ActiveAdmin applies permit_params itself — but to refuse early, and with
-    # a reason, in the two cases where dispatching would otherwise fail
+    # go ahead, in the two cases where dispatching would otherwise fail
     # obscurely: a resource that never declared permit_params, and a call whose
     # every attribute would be dropped.
     #
@@ -134,6 +132,11 @@ module ActiveadminMcp
     # Asks the resource's own controller what it would permit, or nil when it
     # has nothing to say because permit_params was never declared.
     #
+    # What comes back is what gets dispatched, not the client's attributes.
+    # ActiveAdmin applies permit_params only by way of resource_params, which a
+    # host application may override to permit everything; filtering here keeps
+    # an MCP write to what permit_params names whatever resource_params does.
+    #
     # The controller carries the MCP user, because ActiveAdmin instance_execs a
     # block-form permit_params on it: a block reading current_admin_user raises
     # on a bare instance, and the rescue below would then report a resource
@@ -145,7 +148,7 @@ module ActiveadminMcp
       controller.params = ActionController::Parameters.new(param_key => attributes)
       permitted = controller.send(:permitted_params)
       scoped = permitted && permitted[param_key]
-      scoped&.to_h&.symbolize_keys
+      scoped&.to_h&.deep_symbolize_keys
     rescue StandardError
       nil
     end

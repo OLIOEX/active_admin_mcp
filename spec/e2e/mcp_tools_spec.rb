@@ -203,6 +203,20 @@ RSpec.describe "the MCP tools" do
       expect(created).to include("name" => "Saturday sort", "notes" => "Two volunteers")
     end
 
+    it "creates a record with only the attributes permit_params names, even when the controller widens resource_params to permit everything" do
+      result = client.call_tool(
+        "create",
+        resource: "Venue",
+        attributes: { name: "Guildhall", verified: true }
+      )
+
+      expect(result["error"]).to be_nil
+      expect(result["created"]).to eq(["name"])
+
+      created = client.call_tool("query", resource: "Venue", q: { id_eq: result["id"] })["records"].first
+      expect(created).to include("name" => "Guildhall", "verified" => false)
+    end
+
     it "refuses to create a record for a resource registered without the create action" do
       result = client.call_tool("create", resource: "Author", attributes: { name: "Iain" })
 
@@ -298,6 +312,26 @@ RSpec.describe "the MCP tools" do
 
         expect(result["updated"]).to eq(["notes"])
         expect(assignment("Saturday sort")["secret_note"]).to eq("Not for the rota")
+      end
+    end
+
+    context "for a resource whose controller widens resource_params to permit every submitted attribute" do
+      def venue(name)
+        client.call_tool("query", resource: "Venue", q: { name_eq: name })["records"].first
+      end
+
+      it "writes the attributes permit_params names and leaves an attribute outside it unchanged" do
+        result = client.call_tool(
+          "update",
+          resource: "Venue",
+          id: venue("Corn Exchange")["id"],
+          attributes: { name: "Old Corn Exchange", verified: true }
+        )
+
+        expect(result["error"]).to be_nil
+        expect(result["updated"]).to eq(["name"])
+        expect(venue("Old Corn Exchange")["verified"]).to be(false)
+        expect(venue("Drill Hall")["verified"]).to be(false)
       end
     end
 
