@@ -103,6 +103,7 @@ module ActiveadminMcp
       )
       # Flash needs somewhere to live; without a session the action raises.
       env["rack.session"] = {}
+      env[ActiveadminMcp::DISPATCH_ENV_KEY] = true
       env["action_dispatch.request.path_parameters"] =
         { controller: controller_path, action: action.to_s }.merge(path_params)
 

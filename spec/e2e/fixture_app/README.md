@@ -44,7 +44,10 @@ Each one exists to give a claim in the README something to bite on:
 - `app/admin/venues.rb` permits `name` and `secret_note`, but its controller
   overrides `resource_params` to permit! everything submitted, so the suite can
   prove `create` and `update` still write only what `permit_params` names
-  (`verified` is outside it).
+  (`verified` is outside it). A `before_action` withholds `secret_note` from
+  requests `ActiveadminMcp.dispatched?` recognises, so the suite can prove an
+  MCP write is recognised and an admin UI write, even one carrying a header
+  named like the marker, is not.
 - `config/initializers/activeadmin_mcp_oauth.rb` configures the gem beyond
   what its generator writes: Doorkeeper access tokens alongside static API
   tokens, the `admin_mcp` scope, a callable `authorization_servers`,

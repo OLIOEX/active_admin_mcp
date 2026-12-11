@@ -360,4 +360,37 @@ RSpec.describe "the MCP tools" do
       expect(result["error"]).to eq("Record not found: Post#999999")
     end
   end
+
+  # ActiveadminMcp.dispatched? lets host code tell an MCP write from the same
+  # write made in the admin UI. The fixture's Venue controller withholds
+  # secret_note from MCP writes with a before_action that asks it.
+  describe "host code recognising a write made through the MCP server" do
+    def venue(name)
+      client.call_tool("query", resource: "Venue", q: { name_eq: name })["records"].first
+    end
+
+    it "lets a before_action withhold an attribute from an MCP update that permit_params would otherwise allow" do
+      client.call_tool(
+        "update",
+        resource: "Venue",
+        id: venue("Corn Exchange")["id"],
+        attributes: { name: "Old Corn Exchange", secret_note: "Front door code 9999" }
+      )
+
+      expect(venue("Old Corn Exchange")["secret_note"]).to eq("Side door code 1234")
+    end
+
+    it "does not treat an admin UI update as an MCP write, even when the browser sends a header named like the marker" do
+      browser = E2E::AdminBrowser.new(base_url: E2E::AppServer.instance.base_url).sign_in
+
+      browser.update(
+        "/admin/venues/#{venue('Corn Exchange')['id']}",
+        { "venue[secret_note]" => "Front door code 9999" },
+        headers: { "Activeadmin-Mcp-Dispatch" => "true" }
+      )
+
+      expect(venue("Corn Exchange")["secret_note"]).to eq("Front door code 9999")
+      expect(venue("Drill Hall")["secret_note"]).to eq("Keys with the caretaker")
+    end
+  end
 end
