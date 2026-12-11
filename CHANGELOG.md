@@ -5,6 +5,31 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-11
+
+### Security
+
+- `create` and `update` dispatch only the attributes the resource's
+  `permit_params` names. They used to dispatch every attribute the MCP client
+  sent and rely on ActiveAdmin to filter them, so a controller that overrides
+  `resource_params` to permit more (for example with `permit!`) saved columns
+  `permit_params` does not name. Nested `*_attributes` are filtered the same
+  way.
+
+- A block-form `permit_params` is evaluated against the request the write is
+  dispatched as, so `params[:action]`, `params[:id]` and
+  `ActiveadminMcp.dispatched?(request)` read inside it answer for the real
+  `create` or `update`. It used to be evaluated against a controller with no
+  request, so a block narrowing by any of those answered for the wrong
+  request.
+
+### Added
+
+- `ActiveadminMcp.dispatched?(request)`, true only for the requests the gem
+  builds to run an ActiveAdmin action for an MCP client, so a controller can
+  treat MCP writes differently from the admin UI. The marker is a Rack env key
+  an HTTP client cannot set.
+
 ## [1.0.0] - 2026-12-11
 
 ### Added
@@ -268,6 +293,7 @@ Initial release.
   generator, an "MCP Tokens" ActiveAdmin page, and configurable auth header.
 - Configurable mount strategy (`:prepend`, `:append`, `:none`) and mount path.
 
+[1.0.1]: https://github.com/OLIOEX/activeadmin_mcp/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/OLIOEX/activeadmin_mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OLIOEX/activeadmin_mcp/releases/tag/v0.1.0

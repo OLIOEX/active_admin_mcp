@@ -37,6 +37,16 @@ RSpec.describe ActiveadminMcp::ControllerDispatcher do
     expect(volunteer.reload.name).to eq("Late again")
   end
 
+  it "marks the request it synthesises as an MCP dispatch, so host code can recognise it" do
+    seen_as_dispatched = nil
+
+    dispatch(action: :create_warning, params: { reason: "Late again" }) do |controller|
+      seen_as_dispatched = ActiveadminMcp.dispatched?(controller.request)
+    end
+
+    expect(seen_as_dispatched).to be(true)
+  end
+
   it "exposes the MCP user to the controller as the current admin user" do
     dispatcher = described_class.new(config: config, current_user: admin)
     controller = dispatcher.controller_with_mcp_user

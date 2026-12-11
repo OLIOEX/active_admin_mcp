@@ -4,6 +4,7 @@ require_relative "../../lib/activeadmin_mcp/version"
 require_relative "support/app_builder"
 require_relative "support/app_server"
 require_relative "support/mcp_client"
+require_relative "support/admin_browser"
 
 module E2E
   class << self

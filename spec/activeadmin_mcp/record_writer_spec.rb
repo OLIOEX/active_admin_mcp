@@ -11,6 +11,9 @@ RSpec.describe ActiveadminMcp::RecordWriter do
     Placement.delete_all
     Volunteer.delete_all
     Sighting.delete_all
+    Room.delete_all
+    Booking.delete_all
+    Venue.delete_all
     AdminUser.delete_all
   end
 
@@ -111,6 +114,104 @@ RSpec.describe ActiveadminMcp::RecordWriter do
 
       expect(result[:error]).to be_nil
       expect(placement.reload.notes).to eq("Weekends")
+    end
+  end
+
+  # ActiveAdmin filters a write through permit_params only by way of
+  # resource_params, which a host application may override to permit
+  # everything. Dispatching the client's full attribute hash would then save
+  # every column the client named, whatever permit_params says.
+  describe "a resource whose controller widens resource_params to permit everything" do
+    let(:venues) { ActiveadminMcp::ResourceRegistry.find("Venue") }
+
+    it "creates the record with only the attributes permit_params names" do
+      result = writer(venues).create(attributes: { "name" => "Hall", "verified" => true })
+
+      expect(result[:error]).to be_nil
+      expect(result[:created]).to eq([:name])
+      expect(Venue.find(result[:id])).to have_attributes(name: "Hall", verified: false)
+    end
+
+    it "updates only the attributes permit_params names, leaving the rest unchanged" do
+      venue = Venue.create!(name: "Hall")
+
+      result = writer(venues).update(id: venue.id, attributes: { "name" => "Annexe", "verified" => true })
+
+      expect(result[:error]).to be_nil
+      expect(result[:updated]).to eq([:name])
+      expect(venue.reload).to have_attributes(name: "Annexe", verified: false)
+    end
+
+    it "writes the nested attributes permit_params names and drops the nested ones it does not" do
+      venue = Venue.create!(name: "Hall")
+
+      result = writer(venues).update(
+        id: venue.id,
+        attributes: { "rooms_attributes" => [{ "label" => "Main", "capacity" => 500 }] }
+      )
+
+      expect(result[:error]).to be_nil
+      expect(result[:updated]).to eq([:rooms_attributes])
+      expect(venue.rooms.reload.map { |room| [room.label, room.capacity] }).to eq([["Main", nil]])
+    end
+
+    it "writes nested attributes sent as a hash keyed by index, dropping the nested ones it does not permit" do
+      venue = Venue.create!(name: "Hall")
+
+      writer(venues).update(
+        id: venue.id,
+        attributes: { "rooms_attributes" => { "0" => { "label" => "Main", "capacity" => 500 } } }
+      )
+
+      expect(venue.rooms.reload.map { |room| [room.label, room.capacity] }).to eq([["Main", nil]])
+    end
+
+    it "writes a permitted array of scalars" do
+      venue = Venue.create!(name: "Hall")
+      rooms = [Room.create!(label: "Main"), Room.create!(label: "Annexe")]
+
+      result = writer(venues).update(id: venue.id, attributes: { "room_ids" => rooms.map(&:id) })
+
+      expect(result[:error]).to be_nil
+      expect(venue.rooms.reload).to match_array(rooms)
+    end
+  end
+
+  # A block-form permit_params may narrow what it allows by the action or by
+  # ActiveadminMcp.dispatched?(request). Resolved against anything other than
+  # the request the write is dispatched as, it answers for the wrong request,
+  # and under a widened resource_params that answer is the whole filter.
+  describe "a block-form permit_params reading the request, under a widened resource_params" do
+    let(:bookings) { ActiveadminMcp::ResourceRegistry.find("Booking") }
+
+    it "creates the record with an attribute the block permits only on create" do
+      result = writer(bookings).create(attributes: { "name" => "Lunch", "code" => "L1" })
+
+      expect(result[:error]).to be_nil
+      expect(Booking.find(result[:id])).to have_attributes(name: "Lunch", code: "L1")
+    end
+
+    it "does not update an attribute the block permits only on create" do
+      booking = Booking.create!(name: "Lunch", code: "L1")
+
+      writer(bookings).update(id: booking.id, attributes: { "name" => "Supper", "code" => "S1" })
+
+      expect(booking.reload).to have_attributes(name: "Supper", code: "L1")
+    end
+
+    it "does not write an attribute the block withholds from MCP writes" do
+      booking = Booking.create!(name: "Lunch", secret_note: "Allergies on file")
+
+      result = writer(bookings).update(id: booking.id, attributes: { "name" => "Supper", "secret_note" => "tampered" })
+
+      expect(result[:updated]).to eq([:name])
+      expect(booking.reload).to have_attributes(name: "Supper", secret_note: "Allergies on file")
+    end
+
+    it "does not create a record with an attribute the block withholds from MCP writes" do
+      result = writer(bookings).create(attributes: { "name" => "Lunch", "secret_note" => "tampered" })
+
+      expect(Booking.find(result[:id]).secret_note).to be_nil
     end
   end
 

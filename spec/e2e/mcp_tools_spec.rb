@@ -203,6 +203,20 @@ RSpec.describe "the MCP tools" do
       expect(created).to include("name" => "Saturday sort", "notes" => "Two volunteers")
     end
 
+    it "creates a record with only the attributes permit_params names, even when the controller widens resource_params to permit everything" do
+      result = client.call_tool(
+        "create",
+        resource: "Venue",
+        attributes: { name: "Guildhall", verified: true }
+      )
+
+      expect(result["error"]).to be_nil
+      expect(result["created"]).to eq(["name"])
+
+      created = client.call_tool("query", resource: "Venue", q: { id_eq: result["id"] })["records"].first
+      expect(created).to include("name" => "Guildhall", "verified" => false)
+    end
+
     it "refuses to create a record for a resource registered without the create action" do
       result = client.call_tool("create", resource: "Author", attributes: { name: "Iain" })
 
@@ -301,6 +315,26 @@ RSpec.describe "the MCP tools" do
       end
     end
 
+    context "for a resource whose controller widens resource_params to permit every submitted attribute" do
+      def venue(name)
+        client.call_tool("query", resource: "Venue", q: { name_eq: name })["records"].first
+      end
+
+      it "writes the attributes permit_params names and leaves an attribute outside it unchanged" do
+        result = client.call_tool(
+          "update",
+          resource: "Venue",
+          id: venue("Corn Exchange")["id"],
+          attributes: { name: "Old Corn Exchange", verified: true }
+        )
+
+        expect(result["error"]).to be_nil
+        expect(result["updated"]).to eq(["name"])
+        expect(venue("Old Corn Exchange")["verified"]).to be(false)
+        expect(venue("Drill Hall")["verified"]).to be(false)
+      end
+    end
+
     it "refuses to update a resource that declares no permitted params" do
       tag_id = client.call_tool("query", resource: "Tag")["records"].first["id"]
 
@@ -324,6 +358,80 @@ RSpec.describe "the MCP tools" do
       result = client.call_tool("update", resource: "Post", id: 999_999, attributes: { title: "Nope" })
 
       expect(result["error"]).to eq("Record not found: Post#999999")
+    end
+  end
+
+  # A block-form permit_params is answered for the request the write is
+  # dispatched as. Under the fixture's widened resource_params its answer is
+  # the only filter, so answering for any other request writes the wrong set.
+  describe "a block-form permit_params that narrows by the action and by whether the write came through MCP" do
+    def booking(name)
+      client.call_tool("query", resource: "Booking", q: { name_eq: name })["records"].first
+    end
+
+    it "creates a record with an attribute the block permits only when the action is create" do
+      result = client.call_tool("create", resource: "Booking", attributes: { name: "Winter feast", code: "WF1" })
+
+      expect(result["error"]).to be_nil
+      expect(result["created"]).to contain_exactly("name", "code")
+      expect(booking("Winter feast")["code"]).to eq("WF1")
+    end
+
+    it "does not update an attribute the block permits only when the action is create" do
+      client.call_tool(
+        "update",
+        resource: "Booking",
+        id: booking("Harvest supper")["id"],
+        attributes: { name: "Autumn supper", code: "tampered" }
+      )
+
+      expect(booking("Autumn supper")["code"]).to eq("HS1")
+    end
+
+    it "never writes an attribute the block withholds from requests ActiveadminMcp.dispatched? recognises" do
+      result = client.call_tool(
+        "update",
+        resource: "Booking",
+        id: booking("Harvest supper")["id"],
+        attributes: { name: "Autumn supper", secret_note: "tampered" }
+      )
+
+      expect(result["updated"]).to eq(["name"])
+      expect(booking("Autumn supper")["secret_note"]).to eq("Allergies on file")
+      expect(booking("Spring lunch")["secret_note"]).to eq("Booked by phone")
+    end
+  end
+
+  # ActiveadminMcp.dispatched? lets host code tell an MCP write from the same
+  # write made in the admin UI. The fixture's Venue controller withholds
+  # secret_note from MCP writes with a before_action that asks it.
+  describe "host code recognising a write made through the MCP server" do
+    def venue(name)
+      client.call_tool("query", resource: "Venue", q: { name_eq: name })["records"].first
+    end
+
+    it "lets a before_action withhold an attribute from an MCP update that permit_params would otherwise allow" do
+      client.call_tool(
+        "update",
+        resource: "Venue",
+        id: venue("Corn Exchange")["id"],
+        attributes: { name: "Old Corn Exchange", secret_note: "Front door code 9999" }
+      )
+
+      expect(venue("Old Corn Exchange")["secret_note"]).to eq("Side door code 1234")
+    end
+
+    it "does not treat an admin UI update as an MCP write, even when the browser sends a header named like the marker" do
+      browser = E2E::AdminBrowser.new(base_url: E2E::AppServer.instance.base_url).sign_in
+
+      browser.update(
+        "/admin/venues/#{venue('Corn Exchange')['id']}",
+        { "venue[secret_note]" => "Front door code 9999" },
+        headers: { "Activeadmin-Mcp-Dispatch" => "true" }
+      )
+
+      expect(venue("Corn Exchange")["secret_note"]).to eq("Front door code 9999")
+      expect(venue("Drill Hall")["secret_note"]).to eq("Keys with the caretaker")
     end
   end
 end

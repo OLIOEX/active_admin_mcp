@@ -128,8 +128,14 @@ action, so a write from MCP is the same write the admin UI makes:
   `Tag`) is refused outright, with a message saying so — ActiveAdmin cannot
   write such a resource through its own forms either. A block-form
   `permit_params` is evaluated in controller context as the authenticated MCP
-  user, so a block varying the writable set by user gets the same answer it
-  would give that user in admin.
+  user, against the same request the write is then dispatched as — its
+  `params[:action]` is `create` or `update`, `params[:id]` is the record's, and
+  `ActiveadminMcp.dispatched?(request)` is true — so a block varying the
+  writable set by user or by action gets the same answer it would give that
+  user in admin, and one can leave fields out of MCP writes altogether. The gem filters the attributes itself before
+  dispatching, so this holds even when a controller overrides
+  `resource_params` to permit more (for example with `permit!`): an MCP write
+  only ever carries what `permit_params` names.
 - **Your callbacks run** — ActiveAdmin's `before_build`, `before_create`,
   `before_save`, `after_update` and friends all fire, because the controller
   action is what fires them. A `before_create` that fills in a `slug` the form
@@ -137,6 +143,37 @@ action, so a write from MCP is the same write the admin UI makes:
 
 A write rejected by the model comes back as a `Validation failed` error with
 the model's own messages in `details`, and nothing is written.
+
+#### Treating MCP writes differently
+
+`ActiveadminMcp.dispatched?(request)` is true only for a request the gem built
+to run an ActiveAdmin action for an MCP client, and false for every request
+that arrived over HTTP. Use it in the resource's controller to hold an MCP
+write to less than the admin UI allows — for example, to keep a field that
+admins may edit by hand out of reach of MCP clients:
+
+```ruby
+ActiveAdmin.register Venue do
+  permit_params :name, :secret_note
+
+  controller do
+    before_action :withhold_secret_note_from_mcp, only: %i[create update]
+
+    private
+
+    def withhold_secret_note_from_mcp
+      params[:venue]&.delete(:secret_note) if ActiveadminMcp.dispatched?(request)
+    end
+  end
+end
+```
+
+The gem marks its requests with a Rack env key no HTTP client can set — Rack
+prefixes every key it builds from a request header with `HTTP_` — so a client
+cannot make an admin UI request look like an MCP one. The
+`update` result still lists `secret_note` among the attributes it wrote,
+because it reports what `permit_params` allowed, not what your controller then
+removed.
 
 ### Describing a form
 
